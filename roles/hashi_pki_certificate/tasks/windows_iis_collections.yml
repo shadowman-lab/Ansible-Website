@@ -100,3 +100,46 @@
       when:
         - iis_service_info.services[0].state | default("stopped") == "started"
         - thumbprint.changed
+
+- name: Remove stale certificates from the store
+  block:
+    - name: Get certificates in the store
+      ansible.windows.win_certificate_info:
+        store_name: My
+        store_location: LocalMachine
+      register: existing_certificates
+
+    - name: Get WinRM listener certificate thumbprints
+      ansible.windows.win_shell: >-
+        (Get-ChildItem -Path WSMan:\localhost\Listener -Recurse -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -eq 'CertificateThumbprint' }).Value
+      changed_when: false
+      register: winrm_listener_thumbprints
+
+    - name: Remove stale certificates
+      ansible.windows.win_certificate_store:
+        thumbprint: "{{ item.thumbprint }}"
+        store_name: My
+        store_location: LocalMachine
+        state: absent
+      loop: "{{ existing_certificates.certificates }}"
+      loop_control:
+        label: "{{ item.thumbprint }}"
+      when:
+        - iis_service_info.services[0].state | default("stopped") == "started"
+        - item.thumbprint not in thumbprint.thumbprints
+        - item.thumbprint not in winrm_listener_thumbprints.stdout_lines
+  rescue:
+    - name: Retry removing stale certificates due to WinRM issues
+      ansible.windows.win_certificate_store:
+        thumbprint: "{{ item.thumbprint }}"
+        store_name: My
+        store_location: LocalMachine
+        state: absent
+      loop: "{{ existing_certificates.certificates }}"
+      loop_control:
+        label: "{{ item.thumbprint }}"
+      when:
+        - iis_service_info.services[0].state | default("stopped") == "started"
+        - item.thumbprint not in thumbprint.thumbprints
+        - item.thumbprint not in winrm_listener_thumbprints.stdout_lines
