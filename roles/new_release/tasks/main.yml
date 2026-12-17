@@ -1,7 +1,7 @@
 ---
 - name: Gather current app releases
   ansible.builtin.uri:
-    url: https://cicd.shadowman.dev:3000/api/v1/repos/{{ repo_owner }}/{{ repo }}/releases
+    url: https://cicd.shadowman.dev:3000/api/v1/repos/{{ new_release_repo_owner }}/{{ repo }}/releases
     method: GET
     user: "{{ gitea_user }}"
     password: "{{ gitea_password }}"
@@ -17,7 +17,7 @@
 
 - name: Create a Gitea Release using basic authentication
   ansible.builtin.uri:
-    url: https://cicd.shadowman.dev:3000/api/v1/repos/{{ repo_owner }}/{{ repo }}/releases
+    url: https://cicd.shadowman.dev:3000/api/v1/repos/{{ new_release_repo_owner }}/{{ repo }}/releases
     method: POST
     user: "{{ gitea_user }}"
     password: "{{ gitea_password }}"
